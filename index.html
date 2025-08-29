@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MBTI 유형 검사 (탐정편)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Gowun Dodum', sans-serif;
+        }
+        .fade-in {
+            animation: fadeIn 1s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .progress-bar-fill {
+            transition: width 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="w-full max-w-md mx-auto bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-8 border border-gray-700">
+        
+        <!-- 시작 화면 -->
+        <div id="start-screen" class="text-center fade-in">
+            <h1 class="text-3xl md:text-4xl font-bold mb-4 text-amber-400">탐정의 보물 상자</h1>
+            <p class="text-gray-300 mb-6 leading-relaxed">
+                신입 탐정, 환영하네. 나는 자네를 이끌 선임 탐정일세. 자네의 모든 선택이 보물의 위치를 가리키는 나침반이 될 것이니, 신중하게 결정하게나.
+            </p>
+            <button id="start-btn" class="w-full bg-amber-500 hover:bg-amber-600 text-gray-900 font-bold py-3 px-4 rounded-lg transition duration-300 transform hover:scale-105">
+                모험 시작하기
+            </button>
+        </div>
+
+        <!-- 질문 화면 -->
+        <div id="question-screen" class="hidden fade-in">
+            <!-- 진행도 바 -->
+            <div class="w-full bg-gray-700 rounded-full h-2.5 mb-6">
+                <div id="progress-bar" class="bg-amber-400 h-2.5 rounded-full progress-bar-fill" style="width: 0%"></div>
+            </div>
+            <div id="question-container" class="text-center">
+                <h2 id="question-text" class="text-xl md:text-2xl font-semibold mb-8 h-24 flex items-center justify-center">질문이 여기에 표시됩니다.</h2>
+                <div id="answer-buttons" class="grid grid-cols-1 gap-4">
+                    <!-- 답변 버튼들이 동적으로 추가됩니다. -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 결과 로딩 화면 -->
+        <div id="loading-screen" class="hidden text-center fade-in">
+             <h2 class="text-2xl font-bold mb-4 text-amber-400">보물 상자 발견!</h2>
+             <p class="text-gray-300 mb-6">자네의 선택이 마침내 보물 상자를 드러냈네. 상자 속에는 자네의 진짜 모습이 담겨 있지... 과연 어떤 모습일지, 함께 열어보도록 할까?</p>
+             <div class="flex justify-center items-center">
+                <svg class="animate-spin h-8 w-8 text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+             </div>
+        </div>
+
+
+        <!-- 결과 화면 -->
+        <div id="result-screen" class="hidden text-center fade-in">
+            <h2 class="text-3xl font-bold mb-2 text-amber-400" id="mbti-type">MBTI 유형</h2>
+            <p class="text-xl font-semibold mb-6 text-gray-200" id="mbti-title">탐정 유형 타이틀</p>
+            <div class="bg-gray-700 p-4 rounded-lg">
+                <p id="mbti-description" class="text-gray-300 leading-relaxed">결과 설명이 여기에 표시됩니다.</p>
+            </div>
+            <button id="restart-btn" class="mt-8 w-full bg-amber-500 hover:bg-amber-600 text-gray-900 font-bold py-3 px-4 rounded-lg transition duration-300 transform hover:scale-105">
+                다시 검사하기
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        const startScreen = document.getElementById('start-screen');
+        const questionScreen = document.getElementById('question-screen');
+        const loadingScreen = document.getElementById('loading-screen');
+        const resultScreen = document.getElementById('result-screen');
+        
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+
+        const progressBar = document.getElementById('progress-bar');
+        const questionText = document.getElementById('question-text');
+        const answerButtonsContainer = document.getElementById('answer-buttons');
+
+        const mbtiType = document.getElementById('mbti-type');
+        const mbtiTitle = document.getElementById('mbti-title');
+        const mbtiDescription = document.getElementById('mbti-description');
+
+        let currentQuestionIndex = 0;
+        let scores = { E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, P: 0, J: 0 };
+
+        const questions = [
+            // 1. 탐정 사무소 첫 출근 (E/I, P/J)
+            {
+                question: "탐정 사무소에 처음 출근했다. 낯선 동료들로 가득한 사무실, 가장 먼저 무엇을 하겠는가?",
+                answers: [
+                    { text: "모든 사람에게 먼저 다가가 인사를 나누고 명함을 교환한다.", score: { E: 2, J: 1 } },
+                    { text: "눈이 마주치는 사람과 가볍게 인사하고, 흥미로운 사람에게 다가간다.", score: { E: 1, P: 2 } },
+                    { text: "사무실을 조용히 둘러보며 책상과 주변 환경을 파악한다.", score: { I: 1, J: 2 } },
+                    { text: "구석진 곳에 앉아 누가 먼저 말을 걸어올 때까지 기다린다.", score: { I: 2, P: 1 } }
+                ]
+            },
+            // 2. 보물 지도 발견 (S/N, T/F)
+            {
+                question: "오래된 서류 더미 속에서 신비로운 '보물 지도'를 발견했다. 지도에 대한 첫인상은?",
+                answers: [
+                    { text: "지도의 재질, 잉크 냄새, 그려진 실제 지형에 주목한다.", score: { S: 2, T: 1 } },
+                    { text: "이 지도가 어떤 의미를 가지는지, 어떤 모험이 기다릴지 상상한다.", score: { N: 2, F: 1 } },
+                    { text: "지도의 진위 여부와 해독 가능성을 논리적으로 분석하기 시작한다.", score: { S: 1, T: 2 } },
+                    { text: "지도를 발견한 순간의 가슴 뛰는 설렘을 동료와 나누고 싶다.", score: { N: 1, F: 2 } }
+                ]
+            },
+            // 3. 보물 성으로 이동 계획 (P/J)
+            {
+                question: "보물이 숨겨진 성으로 떠나야 한다. 여정을 어떻게 계획하겠는가?",
+                answers: [
+                    { text: "출발 전, 필요한 모든 장비와 식량을 목록으로 만들어 철저히 준비한다.", score: { J: 2 } },
+                    { text: "대략적인 경로만 파악하고, 상황에 따라 유연하게 대처하며 나아간다.", score: { P: 2 } },
+                    { text: "최적의 경로와 예상 소요 시간을 계산하여 상세한 일정을 세운다.", score: { J: 1 } },
+                    { text: "일단 출발하고 본다! 길 위에서 필요한 것을 찾으면 된다.", score: { P: 1 } }
+                ]
+            },
+            // 4. 예상치 못한 장애물 (S/N)
+            {
+                question: "성을 향해 가던 중, 거대한 강이 길을 막고 있다. 어떻게 해결하겠는가?",
+                answers: [
+                    { text: "주변을 수색해 뗏목을 만들 재료를 찾거나, 얕은 여울을 탐색한다.", score: { S: 2 } },
+                    { text: "강을 건널 기발한 방법은 없을까? 독수리를 길들여 넘어가는 상상을 한다.", score: { N: 2 } },
+                    { text: "과거에 이곳을 지나간 사람들의 경험이나 기록을 찾아본다.", score: { S: 1 } },
+                    { text: "강이 상징하는 것은 '단절'일까? 어쩌면 길을 돌아가라는 계시일 수 있다.", score: { N: 1 } }
+                ]
+            },
+            // 5. 동료와의 갈등 (T/F)
+            {
+                question: "힘든 여정에 지친 동료가 불평을 쏟아낸다. 당신의 반응은?",
+                answers: [
+                    { text: "'우리의 목표에 집중하자'며 객관적인 사실을 들어 동료를 설득한다.", score: { T: 2 } },
+                    { text: "동료의 감정에 공감하며, 따뜻한 말로 위로하고 휴식을 제안한다.", score: { F: 2 } },
+                    { text: "불평의 원인을 분석하고, 문제 해결을 위한 효율적인 대안을 제시한다.", score: { T: 1 } },
+                    { text: "팀의 사기를 위해 분위기를 전환할 만한 재미있는 이야기를 꺼낸다.", score: { F: 1 } }
+                ]
+            },
+            // 6. 보물 성 도착 (E/I)
+            {
+                question: "마침내 보물이 숨겨진 성에 도착했다. 성문을 열기 전, 당신의 행동은?",
+                answers: [
+                    { text: "성 주변을 탐색하며 다른 입구나 정보를 얻기 위해 현지인과 대화한다.", score: { E: 2 } },
+                    { text: "혼자 성벽 주위를 돌며, 조용히 구조를 분석하고 침투 경로를 구상한다.", score: { I: 2 } },
+                    { text: "동료들과 함께 성 앞에서 기념사진을 찍으며 축제 분위기를 즐긴다.", score: { E: 1 } },
+                    { text: "성문 앞에 앉아, 앞으로 벌어질 일들을 차분히 명상하며 마음을 다잡는다.", score: { I: 1 } }
+                ]
+            },
+            // 7. 성 안의 갈림길 (S/N, P/J)
+            {
+                question: "성 안으로 들어서자 두 개의 갈림길이 나타났다. 왼쪽은 '현실의 방', 오른쪽은 '가능성의 방'. 어느 쪽을 택하겠는가?",
+                answers: [
+                    { text: "왼쪽. 발자국, 공기의 흐름 등 구체적인 단서를 찾아 안전하게 전진한다.", score: { S: 2, J: 1 } },
+                    { text: "오른쪽. 이름부터 흥미롭다! 어떤 미지의 존재가 기다릴지 기대된다.", score: { N: 2, P: 1 } },
+                    { text: "일단 왼쪽으로 가보고, 위험하다 싶으면 오른쪽으로 방향을 바꾼다.", score: { S: 1, P: 2 } },
+                    { text: "오른쪽. '가능성'이란 단어가 최종 목표와 더 관련 있어 보인다.", score: { N: 1, J: 2 } }
+                ]
+            },
+            // 8. 기묘한 생물과의 만남 (T/F)
+            {
+                question: "복도를 지나다 당신의 가장 친한 친구 얼굴을 한 바퀴벌레를 만났다. 당신의 반응은?",
+                answers: [
+                    { text: "환각일 것이다. 이 생물의 특징을 냉정하게 관찰하고 기록한다.", score: { T: 2 } },
+                    { text: "징그럽지만, 친구의 얼굴을 하고 있으니 차마 해칠 수가 없다. 일단 대화를 시도한다.", score: { F: 2 } },
+                    { text: "이런 생물이 존재하는 논리적 이유(마법, 저주 등)를 빠르게 추론한다.", score: { T: 1 } },
+                    { text: "너무 놀라 소리를 지르지만, 왠지 모를 연민을 느껴 조심스럽게 비켜간다.", score: { F: 1 } }
+                ]
+            },
+            // 9. 비밀번호 찾기 (S/N)
+            {
+                question: "보물이 있는 방 앞에 도착했다. 문에는 '가장 확실한 것을 보라'는 문구가 적힌 다이얼 자물쇠가 있다. 무엇을 입력하겠는가?",
+                answers: [
+                    { text: "주변 벽이나 바닥에 새겨진 숫자나 문양 등, 눈에 보이는 정보를 찾는다.", score: { S: 2 } },
+                    { text: "문구의 숨은 의미를 파헤친다. '가장 확실한 것'은 '나 자신'이 아닐까?", score: { N: 2 } },
+                    { text: "지금까지의 여정을 복기하며, 반복적으로 나타났던 패턴이나 숫자를 떠올린다.", score: { S: 1 } },
+                    { text: "이 성의 역사나 전설과 관련된 상징적인 숫자를 추측해본다.", score: { N: 1 } }
+                ]
+            },
+            // 10. 라이벌 탐정의 등장 (E/I, T/F)
+            {
+                question: "비밀번호를 풀려는 순간, 라이벌 탐정이 나타나 보물을 가로채려 한다. 어떻게 대처하겠는가?",
+                answers: [
+                    { text: "그와 협상하여 보물을 공평하게 나누거나, 더 큰 보물을 함께 찾자고 제안한다.", score: { E: 2, F: 1 } },
+                    { text: "그의 약점을 분석하여 논리적인 함정으로 몰아넣고, 그가 스스로 물러나게 만든다.", score: { I: 1, T: 2 } },
+                    { text: "그의 목적과 감정을 파악하려 노력한다. 어쩌면 그에게도 사정이 있을지 모른다.", score: { I: 2, F: 2 } },
+                    { text: "정면 대결이다! 주변 지형지물을 이용해 그를 제압할 방법을 즉시 강구한다.", score: { E: 1, T: 1 } }
+                ]
+            },
+            // 11. 함정 발동 (P/J)
+            {
+                question: "라이벌과 실랑이를 벌이다 그만 함정을 발동시켰다! 천장이 무너져 내리기 시작한다. 당신의 판단은?",
+                answers: [
+                    { text: "즉시 가장 가까운 출구를 향해 달린다! 생각은 나중에 한다.", score: { P: 2 } },
+                    { text: "가장 안전해 보이는 기둥이나 책상 밑을 찾아 몸을 숨기고 상황을 지켜본다.", score: { J: 2 } },
+                    { text: "무너지는 패턴을 빠르게 파악하고, 가장 마지막에 무너질 곳으로 대피한다.", score: { P: 1 } },
+                    { text: "동료와 라이벌의 안전까지 확보할 수 있는 최적의 대피 경로를 지시한다.", score: { J: 1 } }
+                ]
+            },
+            // 12. 보물 상자 앞에서의 선택 (T/F)
+            {
+                question: "모든 역경을 이겨내고 보물 상자 앞에 섰다. 상자에는 '세상을 구할 지식'과 '한 사람을 살릴 약' 중 하나를 택하라는 글이 쓰여 있다.",
+                answers: [
+                    { text: "세상을 구하는 것이 더 큰 이익이다. '지식'을 선택한다.", score: { T: 2 } },
+                    { text: "눈앞의 한 사람을 살리는 것이 더 중요하다. '약'을 선택한다.", score: { F: 2 } },
+                    { text: "두 선택지의 장기적인 파급 효과를 객관적으로 비교 분석한다.", score: { T: 1 } },
+                    { text: "선택의 무게에 괴로워하며, 어떤 선택이 더 옳은 일인지 깊이 고뇌한다.", score: { F: 1 } }
+                ]
+            },
+            // 13. 탐정으로서의 성장 (S/N)
+            {
+                question: "이번 모험을 통해 무엇을 가장 크게 배웠는가?",
+                answers: [
+                    { text: "어떤 상황에서도 실용적인 기술과 경험이 가장 중요하다는 것.", score: { S: 2 } },
+                    { text: "미래의 가능성을 믿고, 보이지 않는 것의 의미를 파악하는 능력.", score: { N: 2 } },
+                    { text: "수많은 위기 상황에 대처하는 구체적이고 현실적인 노하우.", score: { S: 1 } },
+                    { text: "사건의 전체적인 흐름과 본질을 꿰뚫어 보는 통찰력.", score: { N: 1 } }
+                ]
+            },
+            // 14. 휴식 시간 (E/I)
+            {
+                question: "사건을 해결하고 오랜만에 휴가를 얻었다. 어떻게 보내겠는가?",
+                answers: [
+                    { text: "동료들과 함께 시끌벅적한 파티를 열어 성공을 자축한다.", score: { E: 2 } },
+                    { text: "조용한 서재에서 미해결 사건 파일을 읽으며 혼자만의 시간을 보낸다.", score: { I: 2 } },
+                    { text: "새로운 정보를 얻기 위해 다양한 사람들을 만날 수 있는 사교 모임에 나간다.", score: { E: 1 } },
+                    { text: "집에서 좋아하는 영화를 보거나, 취미에 몰두하며 에너지를 충전한다.", score: { I: 1 } }
+                ]
+            },
+            // 15. 다음 사건의 선택 (P/J)
+            {
+                question: "선임 탐정이 두 가지 사건 파일을 내밀었다. 하나는 모든 정보가 정리된 사건, 다른 하나는 단서가 거의 없는 미지의 사건이다.",
+                answers: [
+                    { text: "정보가 정리된 사건을 맡아, 계획에 따라 체계적으로 해결하고 싶다.", score: { J: 2 } },
+                    { text: "미지의 사건에 끌린다. 어떤 일이 벌어질지 모르는 즉흥적인 수사가 좋다.", score: { P: 2 } },
+                    { text: "성공 확률이 높은, 정보가 정리된 사건을 선택하는 것이 합리적이다.", score: { J: 1 } },
+                    { text: "단서가 없는 사건이야말로 탐정의 능력을 시험할 진정한 도전이다!", score: { P: 1 } }
+                ]
+            }
+        ];
+
+        const results = {
+            ISTJ: { title: "논리의 기록자", description: "모든 단서를 꼼꼼히 기록하고 사실에 기반하여 사건을 해결하는 현실주의 탐정. 당신의 수사 노트는 한 치의 오차도 없으며, 당신의 침착함은 어떤 위기 상황에서도 빛을 발합니다." },
+            ISFJ: { title: "마음의 보호자", description: "사건 관계자들의 감정을 세심하게 살피고, 그들의 안정을 최우선으로 생각하는 헌신적인 탐정. 당신의 따뜻함은 상처받은 이들의 마음을 열고, 결정적인 증언을 이끌어냅니다." },
+            INFJ: { title: "숨겨진 예언가", description: "사건 이면에 숨겨진 인간 본성과 사회의 모순을 꿰뚫어 보는 통찰력의 탐정. 당신의 깊은 직관은 아무도 보지 못하는 진실의 길을 밝히고, 사건의 근본적인 원인을 찾아냅니다." },
+            INTJ: { title: "사건의 설계자", description: "복잡한 사건의 전체적인 그림을 그리고, 완벽한 해결을 위한 전략을 세우는 천재적인 탐정. 당신의 날카로운 분석력과 장기적인 안목은 미궁에 빠진 사건을 한 수 앞서 해결합니다." },
+            ISTP: { title: "현장의 해결사", description: "어떤 도구든 자유자재로 다루고, 위기 상황에서 뛰어난 임기응변을 발휘하는 만능 탐정. 당신은 논리적인 사고와 실용적인 행동으로 현장의 모든 문제를 즉각적으로 해결합니다." },
+            ISFP: { title: "공감의 예술가", description: "사건 현장에 남은 미세한 감정의 흔적을 포착하고, 사람들의 진심을 느끼는 감성적인 탐정. 당신의 뛰어난 공감 능력은 용의자의 마음을 움직여 자백을 이끌어내는 힘을 가집니다." },
+            INFP: { title: "이상의 추적자", description: "사건 속에 담긴 진정한 의미와 가치를 찾으려 노력하는 낭만주의 탐정. 당신은 자신의 신념과 이상을 바탕으로, 아무도 관심을 갖지 않는 사건의 진실을 끝까지 파헤칩니다." },
+            INTP: { title: "진리의 탐구자", description: "모든 가능성을 의심하고, 사건의 근본적인 원리를 파헤치는 것을 즐기는 지적인 탐정. 당신의 끝없는 호기심과 논리적인 분석은 상식을 뛰어넘는 놀라운 진실을 발견하게 합니다." },
+            ESTP: { title: "위기의 승부사", description: "위험을 두려워하지 않고, 스릴 넘치는 현장에 직접 뛰어드는 대담한 탐정. 당신의 뛰어난 순발력과 현실적인 판단은 예측 불가능한 상황 속에서 결정적인 돌파구를 만들어냅니다." },
+            ESFP: { title: "활력의 정보원", description: "특유의 친화력과 매력으로 어디서든 필요한 정보를 얻어내는 사교적인 탐정. 당신은 사람들과의 즐거운 교류 속에서 아무도 몰랐던 결정적인 단서를 자연스럽게 얻어냅니다." },
+            ENFP: { title: "영감의 선동가", description: "사건 이면에 숨겨진 사람들의 관계와 가능성을 꿰뚫어 보는 열정적인 탐정. 당신의 직관과 에너지는 미궁에 빠진 사건에 새로운 활력을 불어넣고, 예상치 못한 해결의 실마리를 찾아냅니다." },
+            ENTP: { title: "기발한 전략가", description: "고정관념을 깨는 기발한 발상으로 사건을 새로운 각도에서 바라보는 혁신적인 탐정. 당신의 재치 있는 입담과 날카로운 통찰은 교묘한 범인과의 두뇌 싸움에서 항상 승리합니다." },
+            ESTJ: { title: "현장의 지휘관", description: "체계적인 계획과 강력한 추진력으로 수사팀을 이끄는 타고난 리더형 탐정. 당신의 현실적인 판단과 결단력은 혼란스러운 사건 현장을 완벽하게 통제하고, 가장 효율적인 해결책을 찾아냅니다." },
+            ESFJ: { title: "관계의 중재자", description: "사건 관계자들 사이의 갈등을 중재하고, 협력을 이끌어내는 외교적인 탐정. 당신의 뛰어난 사교성과 공감 능력은 흩어진 사람들의 마음을 하나로 모아 사건 해결의 결정적인 팀워크를 만들어냅니다." },
+            ENFJ: { title: "정의의 웅변가", description: "사람들을 이끄는 카리스마와 깊은 공감 능력으로 사건의 정의를 실현하는 지도자형 탐정. 당신의 신념에 찬 목소리는 모두에게 영감을 주며, 사회의 부조리에 맞서 싸울 용기를 줍니다." },
+            ENTJ: { title: "사건의 지배자", description: "대담한 비전과 철저한 계획으로 거대한 음모를 파헤치고, 조직을 이끄는 통솔력의 탐정. 당신의 결단력과 전략적인 사고는 복잡하게 얽힌 사건의 핵심을 꿰뚫고, 모든 것을 제자리로 돌려놓습니다." }
+        };
+
+        function startGame() {
+            currentQuestionIndex = 0;
+            scores = { E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, P: 0, J: 0 };
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            loadingScreen.classList.add('hidden');
+            questionScreen.classList.remove('hidden');
+            displayQuestion();
+        }
+
+        function displayQuestion() {
+            const currentQuestion = questions[currentQuestionIndex];
+            const progressPercentage = ((currentQuestionIndex) / questions.length) * 100;
+            progressBar.style.width = `${progressPercentage}%`;
+            
+            questionText.textContent = currentQuestion.question;
+            answerButtonsContainer.innerHTML = '';
+
+            currentQuestion.answers.forEach(answer => {
+                const button = document.createElement('button');
+                button.textContent = answer.text;
+                button.className = "w-full bg-gray-700 hover:bg-amber-500 hover:text-gray-900 text-gray-200 font-semibold py-3 px-4 rounded-lg transition duration-300";
+                button.onclick = () => selectAnswer(answer.score);
+                answerButtonsContainer.appendChild(button);
+            });
+        }
+
+        function selectAnswer(score) {
+            for (const key in score) {
+                scores[key] += score[key];
+            }
+
+            currentQuestionIndex++;
+
+            if (currentQuestionIndex < questions.length) {
+                displayQuestion();
+            } else {
+                progressBar.style.width = '100%';
+                showLoadingAndResult();
+            }
+        }
+        
+        function showLoadingAndResult() {
+            questionScreen.classList.add('hidden');
+            loadingScreen.classList.remove('hidden');
+
+            setTimeout(() => {
+                loadingScreen.classList.add('hidden');
+                calculateAndShowResult();
+                resultScreen.classList.remove('hidden');
+            }, 2500); // 2.5초 후 결과 표시
+        }
+
+
+        function calculateAndShowResult() {
+            let result = '';
+            result += scores.E >= scores.I ? 'E' : 'I';
+            result += scores.S >= scores.N ? 'S' : 'N';
+            result += scores.T >= scores.F ? 'T' : 'F';
+            result += scores.J >= scores.P ? 'J' : 'P';
+            
+            mbtiType.textContent = result;
+            mbtiTitle.textContent = results[result].title;
+            mbtiDescription.textContent = results[result].description;
+        }
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+    </script>
+</body>
+</html>
